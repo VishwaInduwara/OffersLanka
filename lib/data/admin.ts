@@ -105,7 +105,7 @@ export async function listSources(): Promise<SourceRow[]> {
   const supabase = await createClient()
   const { data } = await supabase
     .from('source_registry')
-    .select('id, name, institution, url, allowed_domain, source_type, permission_status, collection_method, schedule, is_active, last_success_at, last_attempted_at, status, error_message, is_demo')
+    .select('id, name, institution, url, allowed_domain, source_type, permission_status, collection_method, adapter_key, schedule, is_active, last_success_at, last_attempted_at, status, error_message, is_demo')
     .order('name')
   return (data ?? []) as SourceRow[]
 }

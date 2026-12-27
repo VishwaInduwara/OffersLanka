@@ -67,3 +67,28 @@ Status: build complete for preview. Items marked ✓ are implemented and type-ch
 - Bulk CSV import/export for offers
 - Playwright end-to-end tests for signup → onboarding → save → compare → admin approval
 - Real-time saved-offer price/term change alerts and search term highlighting
+
+## Phase 9 — Real-world data integration (done)
+
+- ✓ Daily collection scheduled at `30 0 * * *` UTC → 06:00 Asia/Colombo (`vercel.json`); `/api/cron/collect` runs the
+  shared `runScheduledCollection()` pipeline for active, approved **real** sources only (demo fixtures skipped in production).
+- ✓ Manual **Sync now** button for admins on `/admin/sources` (admin-only server action, audit-logged, shows result toast
+  and the last successful update timestamp).
+- ✓ Live source: Commercial Bank of Sri Lanka *Rewards & Promotions* (`combank_rewards` adapter, domain-allowlisted
+  `combank.lk`, approved public page). First sync: 100 candidates → 45 verified offers published, 23 queued for review;
+  repeat syncs refresh all 45 in place and skip duplicates.
+- ✓ Real-source publishing: validated new offers are auto-verified and published with `source_id`, card eligibility,
+  category and an `extraction_results` audit row; uncertain rows queue for review; ended offers expire automatically.
+- ✓ Failure safety: sync failure touches only job/source status — previously verified offers stay live; UI shows the last
+  successful update time plus a warning banner and "showing previously verified offers" note when failing/stale (>26 h).
+- ✓ Fictional demo offers are hidden from every public surface in production and once real verified offers exist
+  (`hideDemoData()` + `search_offers(p_exclude_demo)`), and demo merchants/footer notice disappear accordingly. Admin views
+  still see flagged demo rows. Saved/compare lists drop demo entries.
+- ✓ Simplification: Explore keeps only Keyword / Bank / Category / District visible (advanced filters, card type, validity
+  and quick filters live under the optional “More filters” disclosure); home hero quick picks and the 3-step explainer now
+  match the real search → compare verified → confirm on official source flow.
+- ✓ Migrations: `0004_real_source_sync.sql` (source provenance columns, adapter key, demo-excluding RPC, ComBank source),
+  `0005_sync_status_function.sql` (public `get_sync_status()` aggregate), `0006_backfill_real_merchant_categories.sql`.
+- ✓ Tests: 58 Vitest tests passing (incl. ComBank adapter, date parsing, merchant inference, sync freshness); `tsc --noEmit` clean.
+- ✓ Browser QA: home / explore filters / offer detail / merchants with genuine offers; admin Sync now toast + timestamp;
+  simulated 404 sync failure shows warning banner and keeps offers; recovery sync clears the banner.

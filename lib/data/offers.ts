@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { todayInColombo } from '@/lib/format'
 import { getReferenceData } from './reference'
+import { hideDemoData } from './demo'
 import type {
   CardKind,
   CardNetwork,
@@ -54,6 +55,7 @@ export async function searchOffers(params: OfferSearchParams = {}): Promise<Offe
 
   const supabase = await createClient()
   const { data, error } = await supabase.rpc('search_offers', {
+    p_exclude_demo: await hideDemoData(),
     p_q: params.q?.trim() || null,
     p_bank: bank?.id ?? null,
     p_card_product: cardProduct?.id ?? null,
@@ -238,12 +240,14 @@ function mapOfferDetail(row: Raw): OfferDetail {
 
 export async function getOfferDetail(slug: string): Promise<OfferDetail | null> {
   const supabase = await createClient()
-  const { data, error } = await supabase
+  const hideDemo = await hideDemoData()
+  let query = supabase
     .from('offers')
     .select(OFFER_DETAIL_SELECT)
     .eq('slug', slug)
     .eq('status', 'published')
-    .maybeSingle()
+  if (hideDemo) query = query.eq('is_demo', false)
+  const { data, error } = await query.maybeSingle()
 
   if (error) {
     console.error('[v0] getOfferDetail failed:', error.message)
@@ -257,11 +261,13 @@ export async function getOffersByIds(ids: string[]): Promise<OfferDetail[]> {
   const unique = [...new Set(ids)].slice(0, 4)
   if (unique.length === 0) return []
   const supabase = await createClient()
-  const { data, error } = await supabase
+  let query = supabase
     .from('offers')
     .select(OFFER_DETAIL_SELECT)
     .in('id', unique)
     .eq('status', 'published')
+  if (await hideDemoData()) query = query.eq('is_demo', false)
+  const { data, error } = await query
   if (error) {
     console.error('[v0] getOffersByIds failed:', error.message)
     return []
@@ -299,11 +305,14 @@ export type ActiveOfferCounts = {
 export async function getActiveOfferCounts(): Promise<ActiveOfferCounts> {
   const supabase = await createClient()
   const today = todayInColombo()
-  const { data, error } = await supabase
+  const hideDemo = await hideDemoData()
+  let query = supabase
     .from('offers')
-    .select('id, bank_id, merchant_id, offer_categories(category_id)')
+    .select('id, bank_id, merchant_id, is_demo, offer_categories(category_id)')
     .eq('status', 'published')
     .gte('end_date', today)
+  if (hideDemo) query = query.eq('is_demo', false)
+  const { data, error } = await query
 
   if (error) {
     console.error('[v0] getActiveOfferCounts failed:', error.message)

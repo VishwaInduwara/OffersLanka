@@ -10,6 +10,7 @@ import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
 import { ServiceWorkerRegister } from '@/components/service-worker-register'
 import { CompareBar } from '@/components/compare/compare-bar'
+import { SyncWarningBanner } from '@/components/sync-status'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' })
 const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope', display: 'swap' })
@@ -93,6 +94,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             Skip to content
           </a>
           <SiteHeader />
+          <SyncWarningBanner />
           <main id="main" className="flex-1">
             {children}
           </main>

@@ -1,43 +1,32 @@
 import { NextResponse } from 'next/server'
-import { createClient as createAdminClient } from '@supabase/supabase-js'
-import { runCollectionJob } from '@/lib/collectors/runner'
+import { runScheduledCollection } from '@/lib/collectors/runner'
 
 export const maxDuration = 60
 
+/**
+ * Vercel invokes this route once a day at 00:30 UTC (06:00 Asia/Colombo) — see
+ * vercel.json. When CRON_SECRET is configured the request must carry it; without
+ * a secret, production only accepts Vercel's own cron header.
+ */
 function authorized(req: Request): boolean {
   const secret = process.env.CRON_SECRET
-  if (!secret) return true
-  return req.headers.get('authorization') === `Bearer ${secret}`
+  if (secret) return req.headers.get('authorization') === `Bearer ${secret}`
+  if (process.env.VERCEL_ENV !== 'production' && process.env.NODE_ENV !== 'production') return true
+  return req.headers.get('x-vercel-cron') !== null
 }
 
-/**
- * Scheduled collection: runs every active source whose permission is approved.
- * Results always land in extraction_results for manual review — never published
- * automatically. Protect with CRON_SECRET when deployed.
- */
 export async function GET(req: Request) {
   if (!authorized(req)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!url || !key) return NextResponse.json({ error: 'service_role_not_configured' }, { status: 503 })
-
-  const supabase = createAdminClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
-  const { data: sources } = await supabase
-    .from('source_registry')
-    .select('id, name')
-    .eq('is_active', true)
-    .eq('permission_status', 'approved')
-
-  const results: Array<{ source: string; status: string; stats?: Record<string, unknown>; error?: string }> = []
-  for (const source of (sources ?? []) as { id: string; name: string }[]) {
-    try {
-      const result = await runCollectionJob(source.id)
-      results.push({ source: source.name, status: result.status, stats: result.stats, error: result.error })
-    } catch (err) {
-      results.push({ source: source.name, status: 'failed', error: err instanceof Error ? err.message : 'Unknown error' })
-    }
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return NextResponse.json({ error: 'service_role_not_configured' }, { status: 503 })
   }
 
-  return NextResponse.json({ ok: true, ran: results.length, results })
+  try {
+    const summary = await runScheduledCollection(null)
+    return NextResponse.json({ ok: summary.failed === 0, ...summary })
+  } catch (err) {
+    console.error('[v0] scheduled collection failed:', err instanceof Error ? err.message : String(err))
+    return NextResponse.json({ ok: false, error: 'scheduled_collection_failed' }, { status: 500 })
+  }
 }

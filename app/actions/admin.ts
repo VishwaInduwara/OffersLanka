@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { getAuthContext } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
-import { runCollectionJob } from '@/lib/collectors/runner'
+import { runCollectionJob, runScheduledCollection } from '@/lib/collectors/runner'
 
 export type AdminActionResult = { ok: true; id?: string; message?: string } | { ok: false; error: string }
 
@@ -289,6 +289,51 @@ export async function runSourceAction(input: unknown): Promise<AdminActionResult
   } catch (error) {
     console.error('[v0] runSourceAction failed:', error instanceof Error ? error.message : String(error))
     return { ok: false, error: 'Could not run the collection job.' }
+  }
+}
+
+/** Runs the same daily sync as the cron job for administrators, on demand. */
+export async function syncAllSourcesAction(): Promise<AdminActionResult> {
+  const guard = await requireStaffAction()
+  if (!guard.supabase || !guard.ctx) return { ok: false, error: guard.error }
+  if (!guard.ctx.isAdmin) return { ok: false, error: 'Only administrators can run the full sync.' }
+
+  try {
+    const summary = await runScheduledCollection(guard.ctx.user.id)
+    await guard.supabase.from('audit_logs').insert({
+      actor_id: guard.ctx.user.id,
+      action: 'source.sync_all',
+      entity_type: 'source_registry',
+      details: { ran: summary.ran, succeeded: summary.succeeded, failed: summary.failed },
+    })
+
+    revalidatePath('/', 'layout')
+    revalidatePath('/admin/sources')
+
+    if (summary.ran === 0) return { ok: false, error: 'No active, approved real sources are configured yet.' }
+
+    const totals = summary.results.reduce(
+      (acc, result) => {
+        acc.published += Number(result.stats?.published ?? 0)
+        acc.updated += Number(result.stats?.updated ?? 0)
+        acc.queued += Number(result.stats?.queued ?? 0)
+        acc.expired += Number(result.stats?.expired ?? 0)
+        return acc
+      },
+      { published: 0, updated: 0, queued: 0, expired: 0 },
+    )
+    const failedNote = summary.failed > 0 ? ` · ${summary.failed} failed (previous offers kept)` : ''
+    if (summary.failed === summary.ran) {
+      const firstError = summary.results.find((r) => r.status === 'failed')?.error
+      return { ok: false, error: `Sync failed — previous verified offers were kept.${firstError ? ` ${firstError}` : ''}` }
+    }
+    return {
+      ok: true,
+      message: `Sync finished: ${totals.published} new, ${totals.updated} refreshed, ${totals.queued} queued for review${totals.expired ? `, ${totals.expired} expired` : ''}${failedNote}`,
+    }
+  } catch (error) {
+    console.error('[v0] syncAllSourcesAction failed:', error instanceof Error ? error.message : String(error))
+    return { ok: false, error: 'Could not run the sync.' }
   }
 }
 

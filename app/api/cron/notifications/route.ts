@@ -38,6 +38,7 @@ export async function GET(req: Request) {
     .from('offers')
     .select('id, slug, title, end_date, merchant:merchants(name)')
     .eq('status', 'published')
+    .eq('is_demo', false)
     .gte('end_date', today)
     .lte('end_date', soon)
 

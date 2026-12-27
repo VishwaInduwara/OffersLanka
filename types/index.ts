@@ -287,6 +287,7 @@ export type SourceRow = {
   source_type: string
   permission_status: 'pending' | 'approved' | 'revoked'
   collection_method: string | null
+  adapter_key?: string | null
   schedule: string
   is_active: boolean
   last_success_at: string | null

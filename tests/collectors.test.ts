@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { assertAllowedUrl, parseHtmlOffers, parseJsonOffers, SourceError } from '@/lib/collectors/adapters'
-import { heuristicExtract } from '@/lib/collectors/extract'
+import { assertAllowedUrl, parseHtmlOffers, parseJsonOffers, parseSourceCandidates, SourceError } from '@/lib/collectors/adapters'
+import { heuristicExtract, parseOfferEndDate } from '@/lib/collectors/extract'
 
 const fixtures = path.join(process.cwd(), 'lib', 'collectors', 'fixtures')
 
@@ -104,5 +104,78 @@ describe('heuristic extraction', () => {
       rawText: '',
     })
     expect(result).toBeNull()
+  })
+})
+
+describe('Commercial Bank rewards adapter', () => {
+  const html = `
+    <a class="reward active" href="https://www.combank.lk/rewards-promotion/food/sample-dining-offer">
+      <div class="offer-tag percentage"><p>Up to</p><p class="percentage">25%</p><p>Off</p></div>
+      <div class="reward-content">
+        <p class="category">Food &amp; Restaurants</p>
+        <h3>Indulge in fine dining at Hilton Colombo with ComBank Cards</h3>
+        <p class="valid-date"> Offer valid till 31st December 2026 </p>
+      </div>
+    </a>
+    <a class="reward active" href="https://www.combank.lk/rewards-promotion/food/duplicate-offer">
+      <div class="offer-tag percentage"><p>Up to</p><p class="percentage">25%</p><p>Off</p></div>
+      <div class="reward-content">
+        <p class="category">Food &amp; Restaurants</p>
+        <h3>Indulge in fine dining at Hilton Colombo with ComBank Cards</h3>
+        <p class="valid-date"> Offer valid till 31st December 2026 </p>
+      </div>
+    </a>
+    <a class="reward active" href="/relative/not-allowed">
+      <div class="reward-content"><h3>Relative link offer at Some Place</h3></div>
+    </a>
+  `
+
+  it('reads title, discount, validity, category and official link from each card', () => {
+    const candidates = parseSourceCandidates({ url: 'https://www.combank.lk/rewards-promotions', source_type: 'html', adapter_key: 'combank_rewards' }, html)
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0]).toMatchObject({
+      bankName: 'Commercial Bank of Ceylon',
+      discountText: 'Up to25%Off',
+      expiresText: 'Offer valid till 31st December 2026',
+      category: 'Food & Restaurants',
+      sourceUrl: 'https://www.combank.lk/rewards-promotion/food/sample-dining-offer',
+    })
+  })
+
+  it('extracts real ComBank offers into verified-reviewable data', () => {
+    const [candidate] = parseSourceCandidates({ url: 'https://www.combank.lk/rewards-promotions', source_type: 'html', adapter_key: 'combank_rewards' }, html)
+    const offer = heuristicExtract(candidate)
+    expect(offer).not.toBeNull()
+    expect(offer).toMatchObject({
+      discount_type: 'percentage',
+      discount_percent: 25,
+      merchant_name: 'Hilton Colombo',
+      bank_name: 'Commercial Bank of Ceylon',
+      end_date: '2026-12-31',
+    })
+  })
+})
+
+describe('offer end date parsing', () => {
+  it('understands common Sri Lankan date phrasings', () => {
+    expect(parseOfferEndDate('Offer valid till 31st December 2026')).toBe('2026-12-31')
+    expect(parseOfferEndDate('Valid until 5 Jan 2027')).toBe('2027-01-05')
+    expect(parseOfferEndDate('December 31, 2026')).toBe('2026-12-31')
+    expect(parseOfferEndDate('2027-02-28')).toBe('2027-02-28')
+    expect(parseOfferEndDate('while stocks last')).toBeNull()
+  })
+
+  it('ignores the bank name when guessing the merchant', () => {
+    const offer = heuristicExtract({
+      title: 'Enjoy unbeatable discounts with ComBank Cards when you pay using the MintPay App',
+      description: 'Seasonal Offers · Offer valid till 30th December 2026',
+      merchantName: null,
+      bankName: 'Commercial Bank of Ceylon',
+      discountText: 'Up to 30% Off',
+      expiresText: 'Offers valid till 30th December 2026',
+      sourceUrl: 'https://www.combank.lk/rewards-promotion/seasonal-offers/mintpay',
+      rawText: 'Seasonal Offers. Enjoy unbeatable discounts with ComBank Cards when you pay using the MintPay App. Up to 30% Off.',
+    })
+    expect(offer?.merchant_name).toBe('MintPay App')
   })
 })

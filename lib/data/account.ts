@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { hideDemoData } from './demo'
 import type { NotificationRow, UserCardRow } from '@/types'
 
 export async function getUserCards(userId: string): Promise<UserCardRow[]> {
@@ -58,16 +59,19 @@ export type SavedFavorite = {
 
 export async function getSavedFavorites(userId: string): Promise<SavedFavorite[]> {
   const supabase = await createClient()
+  const hideDemo = await hideDemoData()
   const { data } = await supabase
     .from('favorites')
     .select(
       `offer_id, created_at,
-       offer:offers(id, slug, title, start_date, end_date, online_only, discount_type, discount_percent, fixed_amount, cashback_amount, max_discount, min_purchase, status,
+       offer:offers(id, slug, title, start_date, end_date, online_only, discount_type, discount_percent, fixed_amount, cashback_amount, max_discount, min_purchase, status, is_demo,
          merchant:merchants(name, slug), bank:banks(name, short_name, accent_color))`,
     )
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
-  return ((data ?? []) as unknown as SavedFavorite[]).filter((row) => row.offer)
+  return ((data ?? []) as unknown as Array<SavedFavorite & { offer: { is_demo?: boolean } | null }>).filter(
+    (row) => row.offer && (!hideDemo || !row.offer.is_demo),
+  )
 }
 
 export type UserPreferencesRow = {
