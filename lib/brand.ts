@@ -27,11 +27,3 @@ export const BRAND = {
   },
   supportEmail: 'hello@offerslanka.lk',
 } as const
-
-export const SUPPORTED_LANGUAGES = [
-  { code: 'en', label: 'English', short: 'EN', htmlLang: 'en' },
-  { code: 'si', label: 'සිංහල', short: 'සිං', htmlLang: 'si' },
-  { code: 'ta', label: 'தமிழ்', short: 'தமி', htmlLang: 'ta' },
-] as const
-
-export type LanguageCode = (typeof SUPPORTED_LANGUAGES)[number]['code']

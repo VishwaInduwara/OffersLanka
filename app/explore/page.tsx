@@ -9,7 +9,7 @@ import { OfferGrid } from '@/components/offer/offer-grid'
 import { getAuthContext } from '@/lib/auth'
 import { getReferenceData } from '@/lib/data/reference'
 import { getSavedOfferIds, getUserCardProductIds, searchOffers } from '@/lib/data/offers'
-import { getTranslation } from '@/lib/i18n'
+import { getTranslation } from '@/lib/i18n/server'
 import { formatCurrency } from '@/lib/format'
 import {
   countActiveFilters,

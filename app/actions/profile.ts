@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
-import { LANGUAGE_COOKIE } from '@/lib/i18n/constants'
+import { LANGUAGE_COOKIE, LANGUAGE_COOKIE_MAX_AGE } from '@/lib/i18n/config'
 import {
   firstFieldErrors,
   passwordChangeSchema,
@@ -51,7 +51,13 @@ export async function updateProfileAction(input: unknown): Promise<AccountAction
   }
 
   const cookieStore = await cookies()
-  cookieStore.set(LANGUAGE_COOKIE, data.preferred_language, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' })
+  cookieStore.set(LANGUAGE_COOKIE, data.preferred_language, {
+    path: '/',
+    maxAge: LANGUAGE_COOKIE_MAX_AGE,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    httpOnly: true,
+  })
 
   revalidatePath('/profile')
   revalidatePath('/', 'layout')

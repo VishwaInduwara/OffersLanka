@@ -3,7 +3,7 @@
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
-import { LANGUAGE_COOKIE } from '@/lib/i18n/constants'
+import { LANGUAGE_COOKIE, LANGUAGE_COOKIE_MAX_AGE } from '@/lib/i18n/config'
 import { onboardingSchema, type OnboardingResult } from '@/lib/validation/onboarding'
 
 export async function completeOnboardingAction(input: unknown): Promise<OnboardingResult> {
@@ -106,8 +106,10 @@ export async function completeOnboardingAction(input: unknown): Promise<Onboardi
   const cookieStore = await cookies()
   cookieStore.set(LANGUAGE_COOKIE, data.preferred_language, {
     path: '/',
-    maxAge: 60 * 60 * 24 * 365,
+    maxAge: LANGUAGE_COOKIE_MAX_AGE,
     sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    httpOnly: true,
   })
 
   revalidatePath('/', 'layout')

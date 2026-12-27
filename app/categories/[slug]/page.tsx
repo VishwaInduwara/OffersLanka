@@ -8,7 +8,7 @@ import { SectionHeading } from '@/components/ui/section-heading'
 import { getAuthContext } from '@/lib/auth'
 import { getSavedOfferIds, searchOffers } from '@/lib/data/offers'
 import { getReferenceData } from '@/lib/data/reference'
-import { getTranslation } from '@/lib/i18n'
+import { getTranslation } from '@/lib/i18n/server'
 
 type PageProps = { params: Promise<{ slug: string }> }
 

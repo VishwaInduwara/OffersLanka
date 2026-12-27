@@ -9,7 +9,7 @@ import { CategoryIcon } from '@/components/category-icon'
 import { getAuthContext } from '@/lib/auth'
 import { getActiveOfferCounts, getSavedOfferIds, getUserCardProductIds, searchOffers } from '@/lib/data/offers'
 import { getReferenceData } from '@/lib/data/reference'
-import { getTranslation } from '@/lib/i18n'
+import { getTranslation } from '@/lib/i18n/server'
 import { BRAND } from '@/lib/brand'
 import { initials } from '@/lib/format'
 

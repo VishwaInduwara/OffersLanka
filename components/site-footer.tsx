@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { LogoMark } from '@/components/brand/logo'
 import { FOOTER_COMPANY, FOOTER_EXPLORE, FOOTER_LEGAL } from '@/lib/nav'
-import { getTranslation } from '@/lib/i18n'
+import { getTranslation } from '@/lib/i18n/server'
 import { BRAND } from '@/lib/brand'
 
 export async function SiteFooter() {

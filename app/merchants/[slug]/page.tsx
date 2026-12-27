@@ -9,7 +9,7 @@ import { CategoryIcon } from '@/components/category-icon'
 import { getAuthContext } from '@/lib/auth'
 import { getSavedOfferIds, searchOffers } from '@/lib/data/offers'
 import { getReferenceData } from '@/lib/data/reference'
-import { getTranslation } from '@/lib/i18n'
+import { getTranslation } from '@/lib/i18n/server'
 import { initials } from '@/lib/format'
 import { createClient } from '@/lib/supabase/server'
 

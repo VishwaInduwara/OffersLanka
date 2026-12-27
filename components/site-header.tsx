@@ -8,7 +8,7 @@ import { UserMenu } from '@/components/user-menu'
 import { MobileNav } from '@/components/mobile-nav'
 import { ACCOUNT_NAV, PRIMARY_NAV, TOOL_NAV } from '@/lib/nav'
 import { getAuthContext } from '@/lib/auth'
-import { getTranslation } from '@/lib/i18n'
+import { getTranslation } from '@/lib/i18n/server'
 
 export async function SiteHeader() {
   const [{ t, locale }, ctx] = await Promise.all([getTranslation(), getAuthContext()])
