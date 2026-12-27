@@ -1,0 +1,33 @@
+{
+  "note": "DEMO FIXTURE — fictional sample promotions for local extraction testing.",
+  "generated": "2026-12-27",
+  "offers": [
+    {
+      "title": "15% off electronics with BOC credit cards",
+      "merchant": "Island Gadget Hub",
+      "bank": "Bank of Ceylon",
+      "discount": "15% off",
+      "description": "Maximum discount Rs. 10,000 on spends over Rs. 30,000. Valid at Colombo and Kandy showrooms until 2027-02-20.",
+      "expires": "2027-02-20",
+      "url": "https://fixtures.offerslanka.lk/promos/boc-electronics"
+    },
+    {
+      "title": "Rs. 500 off first food delivery order",
+      "merchant": "QuickBite Express",
+      "bank": null,
+      "discount": "Rs. 500 off",
+      "description": "New customers only. Minimum order Rs. 2,000. Order online with promo code BITE500 before 2027-01-31.",
+      "expires": "2027-01-31",
+      "url": "https://fixtures.offerslanka.lk/promos/quickbite-welcome"
+    },
+    {
+      "title": "20% off hotel stays with Nations Trust Bank cards",
+      "merchant": "Ceylon Stay Hotels",
+      "bank": "Nations Trust Bank",
+      "discount": "20% off",
+      "description": "Maximum discount Rs. 15,000 on stays over Rs. 25,000. Valid until 2027-04-01.",
+      "expires": "2027-04-01",
+      "url": "https://fixtures.offerslanka.lk/promos/ntb-hotels"
+    }
+  ]
+}
