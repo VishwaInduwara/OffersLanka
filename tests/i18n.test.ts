@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_LOCALE, LANGUAGES, LOCALES, htmlLang, isLocale, resolveLocale, textDirection } from '@/lib/i18n/config'
-import { createTranslator, getDictionary } from '@/lib/i18n/dictionaries'
+import {
+  DEFAULT_LOCALE,
+  LANGUAGES,
+  LOCALES,
+  createTranslator,
+  getDictionary,
+  htmlLang,
+  isLocale,
+  resolveLocale,
+  textDirection,
+} from '@/lib/i18n'
 
 describe('i18n config', () => {
   it('exposes English, Sinhala and Tamil with English as default', () => {

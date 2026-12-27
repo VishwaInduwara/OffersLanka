@@ -2,7 +2,7 @@
 
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
-import { LANGUAGE_COOKIE, LANGUAGE_COOKIE_MAX_AGE, isLocale, type Locale } from './config'
+import { LANGUAGE_COOKIE, LANGUAGE_COOKIE_MAX_AGE, isLocale, type Locale } from './index'
 
 export type SetLanguageResult = { ok: true; locale: Locale } | { ok: false; error: string }
 

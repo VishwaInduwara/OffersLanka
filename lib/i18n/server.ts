@@ -1,8 +1,16 @@
 import 'server-only'
 
 import { cookies } from 'next/headers'
-import { DEFAULT_LOCALE, LANGUAGE_COOKIE, isLocale, type Locale } from './config'
-import { getDictionary, translator, type Dictionary, type Translator } from './dictionaries'
+import {
+  DEFAULT_LOCALE,
+  LANGUAGE_COOKIE,
+  getDictionary,
+  isLocale,
+  translator,
+  type Dictionary,
+  type Locale,
+  type Translator,
+} from './index'
 
 /** Reads the active locale from the request cookie. Missing or unsupported values fall back to English. */
 export async function getLocale(): Promise<Locale> {

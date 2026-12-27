@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Globe, Loader2 } from 'lucide-react'
-import { LANGUAGES, getLanguage, isLocale, type Locale } from '@/lib/i18n/config'
+import { LANGUAGES, getLanguage, isLocale, type Locale } from '@/lib/i18n'
 import { setLanguageAction } from '@/lib/i18n/actions'
 import { cn } from '@/lib/utils'
 
