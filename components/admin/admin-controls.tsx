@@ -11,6 +11,7 @@ import {
   runSourceAction,
   setOfferStatusAction,
   setUserRoleAction,
+  syncAllSourcesAction,
   toggleSourceAction,
 } from '@/app/actions/admin'
 import { cn } from '@/lib/utils'
@@ -107,6 +108,22 @@ export function ReportActions({ reportId }: { reportId: string }) {
         Dismiss
       </button>
     </div>
+  )
+}
+
+export function SyncNowButton({ disabled }: { disabled?: boolean }) {
+  const { pending, run } = useAction()
+  const key = 'sync-all'
+  return (
+    <button
+      type="button"
+      className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+      disabled={Boolean(pending) || disabled}
+      onClick={() => run(key, () => syncAllSourcesAction())}
+    >
+      {pending === key ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="size-4" aria-hidden="true" />}
+      {pending === key ? 'Syncing…' : 'Sync now'}
+    </button>
   )
 }
 

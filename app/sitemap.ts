@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { createClient } from '@supabase/supabase-js'
 import { BRAND } from '@/lib/brand'
+import { todayInColombo } from '@/lib/format'
 
 export const revalidate = 3600
 
@@ -38,9 +39,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
     const [banks, merchants, categories, offers] = await Promise.all([
       supabase.from('banks').select('slug').eq('is_active', true),
-      supabase.from('merchants').select('slug').eq('is_active', true),
+      supabase.from('merchants').select('slug').eq('is_active', true).eq('is_demo', false),
       supabase.from('categories').select('slug'),
-      supabase.from('offers').select('slug, updated_at').eq('status', 'published').limit(500),
+      supabase.from('offers').select('slug, updated_at').eq('status', 'published').eq('is_demo', false).gte('end_date', todayInColombo()).limit(500),
     ])
 
     for (const row of (banks.data ?? []) as { slug: string }[]) {

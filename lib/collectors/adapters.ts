@@ -7,7 +7,7 @@ import path from 'node:path'
  * allowed, redirects are refused, responses are size- and time-bounded, and
  * demo sources are served from local fixture files instead of the network.
  */
-export const MAX_SOURCE_BYTES = 512 * 1024
+export const MAX_SOURCE_BYTES = 1536 * 1024
 export const FETCH_TIMEOUT_MS = 8000
 
 export class SourceError extends Error {}
@@ -43,7 +43,14 @@ export async function loadSourceContent(source: { url: string; allowed_domain: s
     const res = await fetch(url, {
       redirect: 'manual',
       signal: controller.signal,
-      headers: { 'user-agent': 'OffersLankaBot/1.0 (+https://offerslanka.lk/crawlers)' },
+      headers: {
+        // Some bank CDNs reject non-browser user agents. Override via env to identify your own crawler.
+        'user-agent':
+          process.env.COLLECTOR_USER_AGENT ??
+          'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
+        accept: 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
+        'accept-language': 'en-LK,en;q=0.9',
+      },
     })
     if (res.status >= 300 && res.status < 400) throw new SourceError('Source redirected to another location; refusing to follow')
     if (!res.ok) throw new SourceError(`Source responded with HTTP ${res.status}`)
@@ -72,6 +79,59 @@ export type RawCandidate = {
   expiresText: string | null
   sourceUrl: string | null
   rawText: string
+  category?: string | null
+}
+
+export type SourceShape = {
+  url: string
+  source_type: string
+  adapter_key?: string | null
+}
+
+/** Chooses the parser for a source. Real bank pages get a dedicated adapter, everything else falls back to generic HTML/JSON. */
+export function parseSourceCandidates(source: SourceShape, content: string): RawCandidate[] {
+  if (source.adapter_key === 'combank_rewards') return parseCombankRewards(content)
+  if (source.source_type === 'json' || source.source_type === 'api') return parseJsonOffers(content)
+  return parseHtmlOffers(content)
+}
+
+/**
+ * Commercial Bank's Rewards & Promotions page renders one `a.reward` card per
+ * campaign with a discount tag, category and validity line. The detail page
+ * (href) is kept as the official source for each candidate.
+ */
+export function parseCombankRewards(html: string): RawCandidate[] {
+  const $ = cheerio.load(html)
+  const seen = new Set<string>()
+  const candidates: RawCandidate[] = []
+
+  $('a.reward').each((_, el) => {
+    const node = $(el)
+    const title = node.find('h3').first().text().replace(/\s+/g, ' ').trim()
+    if (!title) return
+    const href = node.attr('href') ?? ''
+    const discountText = node.find('.offer-tag').text().replace(/\s+/g, ' ').trim() || null
+    const validity = node.find('.valid-date').first().text().replace(/\s+/g, ' ').trim() || null
+    const category = node.find('.category').first().text().replace(/\s+/g, ' ').trim() || null
+    const key = `${title.toLowerCase()}|${validity ?? ''}`
+    if (seen.has(key)) return
+    seen.add(key)
+    const sourceUrl = /^https:\/\//i.test(href) ? href.slice(0, 500) : null
+    if (!sourceUrl) return
+    candidates.push({
+      title: title.slice(0, 200),
+      description: [category, validity].filter(Boolean).join(' · ').slice(0, 800),
+      merchantName: null,
+      bankName: 'Commercial Bank of Ceylon',
+      discountText: discountText ? discountText.slice(0, 120) : null,
+      expiresText: validity ? validity.slice(0, 80) : null,
+      sourceUrl,
+      rawText: `${category ?? ''}. ${title}. ${discountText ?? ''}. ${validity ?? ''}`.slice(0, 600),
+      category,
+    })
+  })
+
+  return candidates.slice(0, 120)
 }
 
 /** Extracts offer-like blocks from a bank/merchant promotions HTML page. */

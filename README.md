@@ -4,8 +4,26 @@ A production-minded Next.js 16 application that helps Sri Lankan cardholders dis
 card promotions: discounts, cashback and installment plans. Built with Supabase (Postgres + Auth + RLS), Tailwind CSS v4,
 the Vercel AI SDK, Leaflet and Vitest.
 
-> **Demo data notice:** offers, merchants, installment plans and fixture sources flagged `is_demo` are fictional samples
-> created for this preview. They are labelled "Demo data" throughout the UI and are not real promotions.
+> **Data policy:** real offers are collected daily from approved public sources and shown as *Verified*. Offers,
+> merchants and fixture sources flagged `is_demo` are fictional samples used for local QA only — public pages hide them
+> in production and as soon as any genuine verified offer exists, and the production scheduler never runs demo fixtures.
+> When a sync fails, previously verified unexpired offers stay live with a freshness warning; the site never substitutes
+> fictional offers for real ones.
+
+## Live data & scheduling
+
+- **Daily sync:** Vercel Cron calls `/api/cron/collect` at `30 0 * * *` (00:30 UTC = **06:00 Asia/Colombo**).
+- **Admin Sync now:** `/admin/sources` has a *Sync now* button (admins only, audit-logged) that runs the same job on demand.
+- **Sources:** the source registry requires `permission_status = approved` + `is_active`. Real sources get a dedicated
+  adapter where needed (e.g. `adapter_key = combank_rewards` for Commercial Bank's *Rewards & Promotions* page).
+  Demo fixture sources only queue extractions for review and are skipped in production.
+- **Publishing:** new offers from approved real sources are validated (merchant, discount, unexpired end date) and
+  published as verified; existing offers from the same source are refreshed in place (`last_checked_at`, terms, dates);
+  uncertain rows queue in *Extraction queue* for manual review; finished offers are marked `expired` after their end date.
+- **Failure handling:** a failed fetch only records the failure on the job/source — offers are untouched. Public pages show
+  *"Offers last verified & updated …"* and a warning banner when the last success is older than 26 hours or a source is failing.
+- **Env knobs:** `CRON_SECRET` (lock down the cron endpoint), `ALLOW_DEMO_DATA=true|false` (override demo visibility),
+  `COLLECTOR_USER_AGENT` (identify your crawler if a source allows it).
 
 ## Features
 
@@ -33,10 +51,11 @@ the Vercel AI SDK, Leaflet and Vitest.
 - `/admin` console: overview stats, offer approval/publishing, full offer create/edit form (audit-logged with version
   snapshots via DB trigger), user reports, source registry, extraction review queue, job history, role management.
 - `/merchant` portal for merchant-submitted promotions (pending review).
-- Collection pipeline: source registry with permission flag, SSRF-guarded fetcher, HTML (cheerio) and JSON adapters,
-  AI-structured extraction with deterministic heuristic fallback, review queue; cron routes `/api/cron/collect` and
-  `/api/cron/notifications` (expiring saved offers → in-app notifications + optional Resend email, idempotent via
-  `dedupe_key`).
+- Collection pipeline: source registry with permission flag, SSRF-guarded fetcher, generic HTML (cheerio) / JSON adapters
+  plus a dedicated Commercial Bank rewards adapter, AI-structured extraction with deterministic heuristic fallback,
+  verified auto-publishing for real sources with a manual review queue for uncertain rows; cron routes
+  `/api/cron/collect` (daily 06:00 Asia/Colombo real-source sync) and `/api/cron/notifications` (expiring saved offers →
+  in-app notifications + optional Resend email, idempotent via `dedupe_key`).
 
 **Platform**
 - PWA: manifest, generated icons, service worker (offline fallback page, static asset cache).

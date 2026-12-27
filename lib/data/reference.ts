@@ -1,5 +1,6 @@
 import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
+import { hideDemoData } from './demo'
 import type { Bank, CardProduct, Category, City, District, Merchant } from '@/types'
 
 export type ReferenceData = {
@@ -14,6 +15,13 @@ export type ReferenceData = {
 /** Reference data is small and shared by most pages; cached per request. */
 export const getReferenceData = cache(async (): Promise<ReferenceData> => {
   const supabase = await createClient()
+  const hideDemo = await hideDemoData()
+
+  let merchantsQuery = supabase
+    .from('merchants')
+    .select('id, slug, name, description, category_id, website, image_url, is_demo')
+    .eq('is_active', true)
+  if (hideDemo) merchantsQuery = merchantsQuery.eq('is_demo', false)
 
   const [banks, cards, categories, districts, cities, merchants] = await Promise.all([
     supabase.from('banks').select('id, slug, name, short_name, accent_color, website, is_active').order('name'),
@@ -28,11 +36,7 @@ export const getReferenceData = cache(async (): Promise<ReferenceData> => {
       .from('cities')
       .select('id, district_id, slug, name, latitude, longitude')
       .order('name'),
-    supabase
-      .from('merchants')
-      .select('id, slug, name, description, category_id, website, image_url, is_demo')
-      .eq('is_active', true)
-      .order('name'),
+    merchantsQuery.order('name'),
   ])
 
   return {

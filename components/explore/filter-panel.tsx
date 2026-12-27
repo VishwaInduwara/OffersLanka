@@ -33,6 +33,22 @@ export function FilterPanel({
   }
 
   const checkboxClass = 'size-4 rounded border-border accent-[var(--primary)]'
+  const hasAdvanced = Boolean(
+    query.cardKind ||
+      query.network ||
+      query.discountType ||
+      query.min ||
+      query.budget ||
+      query.city ||
+      query.valid ||
+      query.expiring ||
+      query.verified ||
+      query.online ||
+      query.installments ||
+      query.cashback ||
+      query.upcoming ||
+      query.mycards,
+  )
 
   const content = (
     <form action="/explore" method="get" className="space-y-5">
@@ -80,6 +96,26 @@ export function FilterPanel({
         </select>
       </div>
 
+      <div>
+        <label htmlFor="f-district" className={labelClass}>
+          District
+        </label>
+        <select id="f-district" name="district" defaultValue={query.district ?? ''} className={selectClass}>
+          <option value="">Anywhere in Sri Lanka</option>
+          {districts.map((d) => (
+            <option key={d.id} value={d.slug}>
+              {d.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <details open={hasAdvanced || undefined} className="rounded-xl border border-border bg-background/60">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+          <span>More filters</span>
+          <span className="text-xs font-normal text-muted-foreground">{hasAdvanced ? 'Applied' : 'Optional'}</span>
+        </summary>
+        <div className="space-y-5 border-t border-border p-3.5">
       <fieldset>
         <legend className={labelClass}>Card type</legend>
         <div className="grid grid-cols-2 gap-2">
@@ -140,20 +176,6 @@ export function FilterPanel({
             className="h-10 w-full rounded-lg border border-border bg-card px-2.5 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           />
         </div>
-      </div>
-
-      <div>
-        <label htmlFor="f-district" className={labelClass}>
-          District
-        </label>
-        <select id="f-district" name="district" defaultValue={query.district ?? ''} className={selectClass}>
-          <option value="">Anywhere in Sri Lanka</option>
-          {districts.map((d) => (
-            <option key={d.id} value={d.slug}>
-              {d.name}
-            </option>
-          ))}
-        </select>
       </div>
 
       <div>
@@ -224,6 +246,8 @@ export function FilterPanel({
           </label>
         )}
       </fieldset>
+        </div>
+      </details>
 
       <div className="flex items-center gap-2 pt-1">
         <button

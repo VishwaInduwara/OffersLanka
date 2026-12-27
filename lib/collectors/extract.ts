@@ -36,14 +36,62 @@ Rules:
 - promo_code only when an explicit code is shown.
 - Keep terms to the key conditions (caps, minimum spend, excluded days/outlets).`
 
+const MONTHS: Record<string, number> = {
+  january: 1, jan: 1, february: 2, feb: 2, march: 3, mar: 3, april: 4, apr: 4, may: 5, june: 6, jun: 6,
+  july: 7, jul: 7, august: 8, aug: 8, september: 9, sep: 9, sept: 9, october: 10, oct: 10, november: 11, nov: 11,
+  december: 12, dec: 12,
+}
+
+const isoDay = (year: string, month: number, day: string) =>
+  `${year}-${String(month).padStart(2, '0')}-${day.padStart(2, '0')}`
+
+/** Reads the end date from phrasing like "Offer valid till 31st December 2026", "31 Dec 2026" or "2026-12-31". */
+export function parseOfferEndDate(text: string | null | undefined): string | null {
+  if (!text) return null
+  const iso = text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/)
+  if (iso) return iso[0]
+  const dayFirst = text.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+),?\s+(\d{4})\b/)
+  if (dayFirst) {
+    const month = MONTHS[dayFirst[2].toLowerCase()]
+    if (month) return isoDay(dayFirst[3], month, dayFirst[1])
+  }
+  const monthFirst = text.match(/\b([A-Za-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/)
+  if (monthFirst) {
+    const month = MONTHS[monthFirst[1].toLowerCase()]
+    if (month) return isoDay(monthFirst[3], month, monthFirst[2])
+  }
+  const numeric = text.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/)
+  if (numeric) return isoDay(numeric[3], Number(numeric[2]), numeric[1])
+  return null
+}
+
+const BANK_NAME = /^(commercial bank|combank|hnb|hatton national|sampath|ndb|seylan|boc|bank of ceylon|peoples|people's|pan asia|dfcc|amana|ntb|nations trust|lolc|visa|mastercard?|amex)\b/i
+
+function extractMerchantName(candidate: RawCandidate): string | null {
+  if (candidate.merchantName) return candidate.merchantName
+  const title = candidate.title
+  const patterns = [
+    /\bat\s+([A-Z][\w'&.-]*(?:\s+[A-Z0-9][\w'&.-]*){0,4})/,
+    /\bwith\s+([A-Z][\w'&.-]*(?:\s+[A-Z0-9][\w'&.-]*){0,3})\s+(?:using|when|for|credit|debit|cards?)\b/,
+    /\b(?:using|via)\s+(?:the\s+)?([A-Z][\w'&.-]*(?:\s+[A-Z][\w'&.-]*){0,3})/,
+  ]
+  for (const pattern of patterns) {
+    const match = title.match(pattern)
+    const name = match?.[1]?.trim()
+    if (name && !BANK_NAME.test(name) && name.length >= 2) return name.replace(/\s+(?:using|with|when)$/i, '')
+  }
+  return null
+}
+
 /** Keyword + regex extraction used when the AI model is unavailable. */
 export function heuristicExtract(candidate: RawCandidate): ExtractedOffer | null {
   const text = `${candidate.title}. ${candidate.description}. ${candidate.rawText}`
-  const pct = text.match(/(\d+(?:\.\d+)?)\s*%/)
-  const rsAmounts = [...text.matchAll(/Rs\.?\s*([\d,]+)/gi)].map((m) => Number(m[1].replace(/,/g, ''))).filter(Number.isFinite)
+  const discountSource = candidate.discountText ? `${candidate.discountText}. ${text}` : text
+  const pct = discountSource.match(/(\d+(?:\.\d+)?)\s*%/)
+  const rsAmounts = [...discountSource.matchAll(/Rs\.?\s*([\d,]+)/gi)].map((m) => Number(m[1].replace(/,/g, ''))).filter(Number.isFinite)
   const lower = text.toLowerCase()
   const isCashback = /cashback/.test(lower)
-  const isInstallment = /install?ment|emi\b|0\s*% interest/.test(lower)
+  const isInstallment = /install?ment|emi\b|easy payment|0\s*% interest/.test(lower)
 
   let discountType: ExtractedOffer['discount_type'] = 'percentage'
   if (isInstallment) discountType = 'installment'
@@ -55,27 +103,14 @@ export function heuristicExtract(candidate: RawCandidate): ExtractedOffer | null
   const minMatch = text.match(/(?:minimum (?:spend|transaction|order)|min\.? (?:spend|transaction)|spends? over|orders? over|on spends over)\s*(?:of\s*)?Rs\.?\s*([\d,]+)/i)
   const codeMatch = text.match(/promo code\s+([A-Z0-9]{4,20})/i)
 
-  let merchantName = candidate.merchantName
-  if (!merchantName) {
-    const at = candidate.title.match(/\bat\s+([A-Z][\w'&.-]*(?:\s+[A-Z][\w'&.-]*){0,3})/)
-    merchantName = at ? at[1] : 'Unknown merchant'
-  }
+  const merchantName = extractMerchantName(candidate) ?? 'Unknown merchant'
   let bankName = candidate.bankName
   if (!bankName) {
     const bank = candidate.title.match(/with\s+([A-Z][\w'&.-]*(?:\s+[A-Z][\w'&.-]*){0,4})\s+(?:credit|debit|cards?)/)
-    bankName = bank ? bank[1] : null
+    bankName = bank && BANK_NAME.test(bank[1]) ? bank[1] : null
   }
 
-  let endDate: string | null = null
-  if (candidate.expiresText) {
-    const iso = candidate.expiresText.match(/\d{4}-\d{2}-\d{2}/)
-    if (iso) endDate = iso[0]
-    else {
-      const parsed = new Date(candidate.expiresText)
-      if (!Number.isNaN(parsed.getTime())) endDate = parsed.toISOString().slice(0, 10)
-    }
-  }
-
+  const endDate = parseOfferEndDate(candidate.expiresText)
   const discountValue = rsAmounts[0] ?? null
   const fixedAmount = discountType === 'fixed' ? (discountValue ?? 0) : null
   const cashbackAmount = discountType === 'cashback' && !percent ? (discountValue ?? 0) : null
@@ -83,6 +118,7 @@ export function heuristicExtract(candidate: RawCandidate): ExtractedOffer | null
   if (discountType === 'percentage' && !percent) return null
   if (discountType === 'fixed' && !fixedAmount) return null
   if (discountType === 'cashback' && !percent && !cashbackAmount) return null
+  if (discountType === 'installment' && !percent && !fixedAmount) return null
 
   return {
     title: candidate.title.slice(0, 200),
@@ -103,24 +139,48 @@ export function heuristicExtract(candidate: RawCandidate): ExtractedOffer | null
   }
 }
 
-/** Uses the AI SDK + Gateway to structure candidates into offers; falls back to heuristics. */
-export async function extractOffers(candidates: RawCandidate[]): Promise<{ offers: ExtractedOffer[]; usedAi: boolean }> {
+const normalizeTitle = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+
+/**
+ * Uses the AI SDK + Gateway to structure candidates that heuristics could not
+ * read confidently; falls back to heuristics for everything else.
+ */
+export async function extractOffers(
+  candidates: RawCandidate[],
+  options: { maxAiCandidates?: number } = {},
+): Promise<{ offers: ExtractedOffer[]; usedAi: boolean }> {
   if (candidates.length === 0) return { offers: [], usedAi: false }
 
   const heuristic = candidates.map(heuristicExtract).filter((o): o is ExtractedOffer => Boolean(o))
 
   if (await isGatewayAvailable()) {
-    try {
-      const { output } = await generateText({
-        model: EXTRACTION_MODEL,
-        system: SYSTEM,
-        output: Output.object({ schema: aiResponseSchema }),
-        prompt: `Extract the card promotions from these source items (JSON):\n${JSON.stringify(candidates.slice(0, 8), null, 1)}`,
+    const weak = candidates
+      .filter((c) => {
+        const h = heuristicExtract(c)
+        return !h || h.merchant_name === 'Unknown merchant'
       })
-      if (output?.offers?.length) {
+      .slice(0, options.maxAiCandidates ?? 16)
+    const batches: RawCandidate[][] = []
+    for (let i = 0; i < weak.length; i += 8) batches.push(weak.slice(i, i + 8))
+
+    try {
+      const aiOffers: ExtractedOffer[] = []
+      for (const batch of batches) {
+        const { output } = await generateText({
+          model: EXTRACTION_MODEL,
+          system: SYSTEM,
+          output: Output.object({ schema: aiResponseSchema }),
+          prompt: `Extract the card promotions from these source items (JSON):\n${JSON.stringify(batch, null, 1)}`,
+        })
+        if (output?.offers?.length) {
+          aiOffers.push(...output.offers.map((o) => ({ ...o, confidence: 0.82, method: 'ai' as const })))
+        }
+      }
+      if (aiOffers.length > 0) {
+        const aiTitles = new Set(aiOffers.map((o) => normalizeTitle(o.title)))
         return {
           usedAi: true,
-          offers: output.offers.map((o) => ({ ...o, confidence: 0.82, method: 'ai' as const })),
+          offers: [...aiOffers, ...heuristic.filter((h) => !aiTitles.has(normalizeTitle(h.title)))],
         }
       }
     } catch (error) {

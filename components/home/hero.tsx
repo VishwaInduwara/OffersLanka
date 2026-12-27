@@ -16,10 +16,10 @@ type Labels = {
 }
 
 const POPULAR_SEARCHES = [
+  { label: 'Dining out', href: '/explore?category=restaurants' },
   { label: 'Groceries', href: '/explore?category=groceries' },
-  { label: '0% installments', href: '/explore?installments=1' },
-  { label: 'Weekend dining', href: '/explore?category=restaurants&valid=weekend' },
-  { label: 'Electronics', href: '/explore?category=electronics' },
+  { label: 'Fashion & watches', href: '/explore?category=fashion' },
+  { label: 'Hotels', href: '/explore?category=hotels' },
 ]
 
 export function HomeHero({

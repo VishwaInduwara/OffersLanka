@@ -1,6 +1,6 @@
 // Client-only comparison tray state. Comparison is an ephemeral UI selection
 // (like a shopping cart draft), not user data, so it lives in localStorage.
-export const COMPARE_STORAGE_KEY = 'ol-compare'
+export const COMPARE_STORAGE_KEY = 'ol-compare-v2'
 export const COMPARE_EVENT = 'ol-compare-change'
 export const COMPARE_MAX = 4
 

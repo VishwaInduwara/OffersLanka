@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowRight, BadgeCheck, CreditCard, Radar, Sparkles, Wallet } from 'lucide-react'
+import { ArrowRight, BadgeCheck, CreditCard, Radar, Sparkles } from 'lucide-react'
 import { HomeHero } from '@/components/home/hero'
 import { OfferSection } from '@/components/home/offer-section'
+import { SyncFreshnessNote } from '@/components/sync-status'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { CategoryIcon } from '@/components/category-icon'
 import { getAuthContext } from '@/lib/auth'
@@ -97,6 +98,10 @@ export default async function HomePage() {
         }}
         spotlight={spotlight.items[0] ?? null}
       />
+
+      <div className="page-container flex justify-center pt-4">
+        <SyncFreshnessNote />
+      </div>
 
       {/* Categories */}
       <section className="page-container pt-12">
@@ -276,19 +281,19 @@ export default async function HomePage() {
             <ol className="mt-8 grid gap-6 md:grid-cols-3">
               {[
                 {
-                  icon: Wallet,
-                  title: 'Add the cards you hold',
-                  body: 'Pick your credit, debit or prepaid cards from the issuer directory. We never ask for card numbers.',
-                },
-                {
                   icon: Radar,
-                  title: 'See what fits your wallet',
-                  body: 'Offers are matched by eligibility, your city, favourite categories and how much you plan to spend.',
+                  title: 'Search or pick your bank',
+                  body: 'Type what you are shopping for, or choose your bank or category. Only verified offers from official sources are shown.',
                 },
                 {
                   icon: BadgeCheck,
-                  title: 'Check before you pay',
-                  body: 'Every offer shows terms, caps, validity dates and its verification status — and you can report anything that looks off.',
+                  title: 'Compare the verified offers',
+                  body: 'Each offer shows the discount, caps, validity and the date it was last checked — filter further only if you need to.',
+                },
+                {
+                  icon: CreditCard,
+                  title: 'Confirm on the official page',
+                  body: 'Every offer links to the bank or merchant source. Check the terms with your bank before you pay, and report anything that looks off.',
                 },
               ].map((step, index) => (
                 <li key={step.title} className="flex gap-4">
